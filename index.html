@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="ru" data-layout="vertical"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ЭЗС — анализ локации и окупаемость на 1 станцию</title>
+<style>
+  :root{
+    --bg:#f4f5f8;--card:#fff;--ink:#111827;--muted:#6b7280;--line:#e5e7eb;
+    --brand:#6c5ce7;--brand-soft:#ece9fd;--brand-ink:#4c34d6;
+    --green:#16a34a;--green-soft:#dcfce7;--blue:#0ea5e9;--amber:#f59e0b;--red:#dc2626;
+    --c1:#6c5ce7;--c2:#12b8a6;--c3:#f472b6;--c4:#f59e0b;--c5:#16a34a;--c6:#0ea5e9;
+    --shadow:0 1px 2px rgba(17,24,39,.06),0 8px 24px rgba(17,24,39,.06);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,system-ui,sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.5;padding:22px;}
+  .wrap{max-width:1180px;margin:0 auto;}
+  header.top{margin-bottom:18px;}
+  header.top .badge{display:inline-block;background:var(--brand-soft);color:var(--brand-ink);font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;margin-bottom:10px;}
+  header.top h1{font-size:26px;margin:0 0 6px;letter-spacing:-.4px;font-weight:800;}
+  header.top h1 .brand{color:var(--brand);}
+  header.top p{margin:0;color:var(--muted);font-size:14px;max-width:820px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:18px 20px;margin-bottom:18px;}
+  .card h2{font-size:16px;margin:0 0 3px;}
+  .card .sub{color:var(--muted);font-size:13px;margin:0 0 14px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+  @media(max-width:840px){.grid2{grid-template-columns:1fr}.grid3{grid-template-columns:1fr}}
+  .section-title{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:700;margin:4px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);}
+  label.field{display:block;margin-bottom:12px;font-size:13px;}
+  label.field .lbl{display:block;margin-bottom:4px;color:#374151;font-weight:500;}
+  .unit{color:var(--muted);font-size:11px;font-weight:400;}
+  input,select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff;font-variant-numeric:tabular-nums;}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft);}
+  input:disabled,select:disabled,textarea:disabled{background:#f3f4f6;color:#6b7280;cursor:not-allowed;}
+  textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;resize:vertical;}
+  .checkline{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px;background:#f9fafb;}
+  .checkline input{width:18px;height:18px;margin-top:2px;flex:none;accent-color:var(--brand);}
+  .checkline .ct{font-size:13px;} .checkline .ct b{display:block;}
+  .checkline .ct span{color:var(--muted);font-size:12px;}
+  .autoval{font-size:12px;color:var(--brand-ink);font-weight:600;margin-top:4px;}
+  .kpi{background:#fff;border:1px solid var(--line);border-top:3px solid var(--brand);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);}
+  .card-grid > .kpi:nth-child(6n+1){border-top-color:var(--c1);}
+  .card-grid > .kpi:nth-child(6n+2){border-top-color:var(--c2);}
+  .card-grid > .kpi:nth-child(6n+3){border-top-color:var(--c3);}
+  .card-grid > .kpi:nth-child(6n+4){border-top-color:var(--c4);}
+  .card-grid > .kpi:nth-child(6n+5){border-top-color:var(--c5);}
+  .card-grid > .kpi:nth-child(6n+6){border-top-color:var(--c6);}
+  .kpi .k-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:5px;font-weight:600;}
+  .kpi .k-val{font-size:24px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums;}
+  .kpi .k-sub{font-size:11px;color:var(--muted);margin-top:3px;}
+  .kpi.good .k-val{color:var(--green);}.kpi.warn .k-val{color:var(--amber);}.kpi.bad .k-val{color:var(--red);}
+  .kpi.hero{grid-column:1/-1;background:linear-gradient(120deg,#4c1d95,#6d28d9);color:#fff;border:none;}
+  .kpi.hero .k-lbl{color:#ddd6fe;}.kpi.hero .k-val{font-size:40px;color:#fff;}.kpi.hero .k-sub{color:#ddd6fe;}
+  .rows .r{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px;}
+  .rows .r:last-child{border-bottom:none;} .rows .r b{font-variant-numeric:tabular-nums;}
+  .rows .r.sub2{color:var(--muted);font-size:13px;padding-left:12px;}
+  .rows .r.total{font-weight:800;font-size:15px;border-top:2px solid var(--ink);border-bottom:none;margin-top:4px;padding-top:10px;}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center;}
+  button.act{padding:11px 20px;border:none;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;}
+  button.save{background:var(--brand);color:#fff;} button.approve{background:var(--green);color:#fff;}
+  button.reset{background:#e5e7eb;color:#374151;} button.act:disabled{opacity:.45;cursor:not-allowed;}
+  .savemsg{display:none;margin-top:10px;font-size:13px;font-weight:700;color:var(--green);}
+  .savemsg.show{display:block;}
+  .banner{display:none;background:#fef3c7;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:14px;font-weight:600;}
+  .banner.show{display:block;}
+  .geobox{background:var(--brand-soft);border:1px solid #d9d2fb;border-radius:10px;padding:10px 13px;font-size:13px;color:var(--brand-ink);margin-top:4px;}
+  .geobox.empty{background:#f9fafb;border-color:var(--line);color:var(--muted);}
+  table.list{width:100%;border-collapse:collapse;font-size:13px;}
+  table.list th,table.list td{padding:9px 8px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle;}
+  table.list thead th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;}
+  table.list td.num{text-align:right;font-variant-numeric:tabular-nums;}
+  .status{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;}
+  .status.draft{background:#dbeafe;color:#1e40af;} .status.approved{background:var(--green-soft);color:#166534;}
+  .mini{padding:5px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;font-size:12px;font-weight:600;cursor:pointer;margin-right:5px;}
+  .mini.del{color:var(--red);border-color:#fecaca;} .mini.appr{color:var(--green);border-color:#bbf7d0;}
+  .empty{color:var(--muted);font-size:13px;padding:14px;text-align:center;}
+  .note{font-size:12px;color:var(--muted);background:#f9fafb;border:1px dashed var(--line);border-radius:10px;padding:11px 13px;margin-top:8px;}
+  .modal-ov{position:fixed;inset:0;background:rgba(17,24,39,.55);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;}
+  .modal{background:#fff;border-radius:14px;padding:22px;max-width:380px;width:100%;box-shadow:var(--shadow);}
+  .modal p{margin:0 0 18px;font-size:14px;}
+  .modal .mbtns{display:flex;gap:10px;justify-content:flex-end;}
+  .pagenav{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;}
+  .navbtn{padding:9px 16px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:13px;font-weight:600;color:#374151;cursor:pointer;}
+  .navbtn.active{background:var(--brand);color:#fff;border-color:var(--brand);}
+  .pwerr{color:var(--red);font-size:13px;font-weight:600;margin-top:8px;}
+  .pwnote{font-size:12px;color:var(--muted);margin-top:10px;}
+</style>
+</head>
+<body class="">
+<div class="wrap">
+  <header class="top">
+    <div class="badge">ЭЗС · Беларусь · BYN · окупаемость на 1 станцию</div>
+    <h1><span class="brand">ЭЗС</span> — анализ локации и прогноз окупаемости</h1>
+    <p>Заполните параметры локации — модель подставит стоимость оборудования и потенциальную прокачку, рассчитает окупаемость на 1 ЭЗС и по всей площадке. Сохраняйте варианты в список; согласованные фиксируются и не редактируются.</p>
+  </header>
+
+  <nav class="pagenav">
+    <button type="button" class="navbtn active" data-page="main">Калькулятор</button>
+    <button type="button" class="navbtn" data-page="saved">Сохранённые локации</button>
+    <button type="button" class="navbtn" data-page="approved">Согласованные локации</button>
+  </nav>
+
+  <div id="page-main" style="display: block;">
+  <div class="banner show" id="lockBanner">Локация согласована — параметры заблокированы. Нажмите «Новая локация», чтобы создать новый расчёт.</div>
+
+  <div class="grid2">
+    <div>
+      <section class="card">
+        <h2>Локация</h2>
+        <p class="sub">Адрес и характер размещения ЭЗС.</p>
+        <label class="field"><span class="lbl">Город размещения</span><input type="text" id="loc_city" value="Минск" disabled=""></label>
+        <div class="grid2" style="gap:12px">
+          <label class="field"><span class="lbl">Улица</span><input type="text" id="loc_street" placeholder="пр-т Независимости" disabled=""></label>
+          <label class="field"><span class="lbl">Дом</span><input type="text" id="loc_house" placeholder="95" disabled=""></label>
+        </div>
+        <label class="field"><span class="lbl">Регион для справочника мощности</span>
+          <select id="loc_region" disabled=""><option>Минск</option><option>Область</option></select>
+        </label>
+        <label class="field"><span class="lbl">Тип / место размещения</span>
+          <select id="loc_type" disabled="">
+            <option>Паркинг индивидуальный</option><option>Паркинг общественный</option>
+            <option selected="">Торговый центр</option><option>ХАБ</option><option>АЗС</option>
+            <option>Жилая застройка</option><option>Трасса</option>
+          </select>
+        </label>
+        <label class="field"><span class="lbl">Тип размещения (право на землю)</span>
+          <select id="loc_ownership" disabled=""><option selected="">Аренда</option><option>Земли города</option></select>
+        </label>
+
+        <div id="rentBlock" style="display: block;">
+          <label class="field"><span class="lbl">Вариант ставки аренды <span class="unit">расчёт на месяц</span></span>
+            <select id="rent_variant" disabled="">
+              <option value="byn" selected="">Фикс. сумма</option>
+              <option value="pct">% к выручке</option>
+              <option value="kwh">Сумма за кВт·ч</option>
+            </select>
+          </label>
+          <label class="field" id="rentBynF" style="display: none;"><span class="lbl">Аренда — фикс. сумма <span class="unit">BYN / мес (на всю локацию)</span></span><input type="number" id="rent_byn" value="1000" step="50" disabled=""></label>
+          <label class="field" id="rentPctF" style="display: block;"><span class="lbl">Ставка аренды <span class="unit">% к выручке</span></span><input type="number" id="rent_pct" value="12" step="0.5" disabled=""></label>
+          <label class="field" id="rentKwhF" style="display: none;"><span class="lbl">Ставка аренды <span class="unit">BYN за 1 реализованный кВт·ч</span></span><input type="number" id="rent_kwh" value="0.05" step="0.01" disabled=""></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Электроэнергия и операционные расходы</h2>
+        <p class="sub">Тарифы указаны без НДС. Исходящий тариф редактируется.</p>
+        <div class="grid2" style="gap:12px">
+          <label class="field"><span class="lbl">Входящая (закупка) <span class="unit">BYN/кВт·ч, без НДС</span></span><input type="number" id="el_in" value="0.267" step="0.001" disabled=""></label>
+          <label class="field"><span class="lbl">Исходящая (продажа) <span class="unit">BYN/кВт·ч, без НДС</span></span><input type="number" id="el_out" value="0.53" step="0.001" disabled=""></label>
+        </div>
+        <div class="section-title" style="margin-top:6px">Дополнительный OPEX (% от выручки)</div>
+        <div class="checkline"><input type="checkbox" id="opex_app" checked="" disabled=""><div class="ct"><b>Мобильное приложение — 5%</b><span>Комиссия/затраты на приложение, 5% от выручки</span></div></div>
+        <div class="checkline"><input type="checkbox" id="opex_ops" checked="" disabled=""><div class="ct"><b>Эксплуатация + маркетинг + административные — 10%</b><span>Совокупно 10% от выручки</span></div></div>
+      </section>
+
+      <section class="card">
+        <h2>Оборудование и инвестиции</h2>
+        <p class="sub">Стоимость оборудования и прокачка подставляются из справочника. Все затраты пересчитываются на 1 ЭЗС.</p>
+        <div class="grid2" style="gap:12px">
+          <label class="field"><span class="lbl">Количество ЭЗС на локации <span class="unit">шт.</span></span><input type="number" id="eq_count" value="1" min="1" step="1" disabled=""></label>
+          <label class="field"><span class="lbl">Мощность оборудования <span class="unit">кВт (справочник)</span></span>
+            <select id="eq_power" disabled="">
+              <option value="7">7</option><option value="20">20</option><option value="40">40</option>
+              <option value="50">50</option><option value="60">60</option><option value="80">80</option>
+              <option value="100">100</option><option value="120" selected="">120</option><option value="160">160</option>
+            </select>
+          </label>
+        </div>
+        <label class="field"><span class="lbl">Стоимость оборудования (за 1 ЭЗС) <span class="unit">BYN — авто, редактируется</span></span><input type="number" id="eq_cost" value="55000" step="500" disabled=""><div class="autoval" id="eqAuto">Справочник: 55&nbsp;000 BYN</div></label>
+        <div class="grid2" style="gap:12px">
+          <label class="field"><span class="lbl">СМР на локацию <span class="unit">BYN, всего</span></span><input type="number" id="smr" value="60000" step="1000" disabled=""></label>
+          <label class="field"><span class="lbl">ПИР на локацию <span class="unit">BYN, всего</span></span><input type="number" id="pir" value="15000" step="500" disabled=""></label>
+        </div>
+
+        <div class="section-title" style="margin-top:8px">Потенциальная прокачка</div>
+        <label class="field"><span class="lbl">Источник модельной прокачки</span>
+          <select id="prok_source" disabled="">
+            <option value="power" selected="">Справочник мощности (Минск/Область)</option>
+            <option value="analog">Аналогичная локация из справочника</option>
+          </select>
+        </label>
+        <label class="field" id="prokAnalogF" style="display:none"><span class="lbl">Выберите аналогичную локацию</span><select id="prok_analog" disabled=""><option value="">— загрузите справочник ниже —</option></select></label>
+        <div class="autoval" id="prokAuto">Справочник мощности (120 кВт, Минск): 16&nbsp;000 кВт·ч/мес</div>
+        <div class="geobox empty" id="geoNote" style="display:none"></div>
+        <div class="checkline" style="margin-top:10px"><input type="checkbox" id="use_manual_prok" disabled=""><div class="ct"><b>Использовать своё значение прокачки</b><span>Если выключено — берётся значение, предложенное моделью выше. Включите, чтобы задать прокачку вручную.</span></div></div>
+        <label class="field"><span class="lbl">Прокачка на 1 ЭЗС <span class="unit">кВт·ч/мес (редактируется)</span></span><input type="number" id="prok_manual_val" step="100" disabled=""></label>
+      </section>
+    </div>
+
+    <div>
+      <section class="card">
+        <h2>Окупаемость на 1 ЭЗС</h2>
+        <p class="sub">Ключевой результат по выбранной локации, в расчёте на одну станцию.</p>
+        <div class="grid3 card-grid">
+          <div class="kpi hero" id="kpiPayback"><div class="k-lbl">Срок окупаемости на 1 ЭЗС</div><div class="k-val" id="k_payback">5,6 лет</div><div class="k-sub" id="k_payback_sub">чистый поток 23&nbsp;021 BYN/год</div></div>
+          <div class="kpi" id="kpiRev"><div class="k-lbl">Выручка / год</div><div class="k-val" id="k_rev">101&nbsp;760 BYN</div><div class="k-sub">на 1 ЭЗС</div></div>
+          <div class="kpi good" id="kpiNet"><div class="k-lbl">Чистый поток / год</div><div class="k-val" id="k_net">23&nbsp;021 BYN</div><div class="k-sub">на 1 ЭЗС</div></div>
+          <div class="kpi" id="kpiCapex"><div class="k-lbl">CAPEX на 1 ЭЗС</div><div class="k-val" id="k_capex">130&nbsp;000 BYN</div><div class="k-sub">оборуд. + (СМР+ПИР)/N</div></div>
+          <div class="kpi" id="kpiLoad"><div class="k-lbl">Уровень загрузки ЭЗС</div><div class="k-val" id="k_load">18,5 %</div><div class="k-sub">прокачка / (24·30·кВт)</div></div>
+        </div>
+
+        <div class="section-title" style="margin-top:18px">Экономика на 1 ЭЗС (в год)</div>
+        <div class="rows">
+          <div class="r"><span>Прокачка</span><b id="r_prok">16&nbsp;000 кВт·ч/мес · 192&nbsp;000 кВт·ч/год</b></div>
+          <div class="r"><span>Выручка (прокачка × исходящий тариф)</span><b id="r_rev">101&nbsp;760 BYN</b></div>
+          <div class="r"><span>− Себестоимость электроэнергии</span><b id="r_ecost">− 51&nbsp;264 BYN</b></div>
+          <div class="r sub2"><span>= Валовая маржа</span><b id="r_gm">50&nbsp;496 BYN</b></div>
+          <div class="r"><span>− Аренда</span><b id="r_rent">− 12&nbsp;211 BYN</b></div>
+          <div class="r"><span>− Мобильное приложение</span><b id="r_app">− 5&nbsp;088 BYN</b></div>
+          <div class="r"><span>− Эксплуатация/маркетинг/админ</span><b id="r_ops">− 10&nbsp;176 BYN</b></div>
+          <div class="r total"><span>Чистый денежный поток / год</span><b id="r_net">23&nbsp;021 BYN</b></div>
+        </div>
+
+        <div class="section-title" style="margin-top:16px">Экономика на 1 ЭЗС (в месяц)</div>
+        <div class="rows">
+          <div class="r"><span>Прокачка</span><b id="rm_prok">16&nbsp;000 кВт·ч/мес</b></div>
+          <div class="r"><span>Выручка (прокачка × исходящий тариф)</span><b id="rm_rev">8&nbsp;480 BYN</b></div>
+          <div class="r"><span>− Себестоимость электроэнергии</span><b id="rm_ecost">− 4&nbsp;272 BYN</b></div>
+          <div class="r sub2"><span>= Валовая маржа</span><b id="rm_gm">4&nbsp;208 BYN</b></div>
+          <div class="r"><span>− Аренда</span><b id="rm_rent">− 1&nbsp;018 BYN</b></div>
+          <div class="r"><span>− Мобильное приложение</span><b id="rm_app">− 424 BYN</b></div>
+          <div class="r"><span>− Эксплуатация/маркетинг/админ</span><b id="rm_ops">− 848 BYN</b></div>
+          <div class="r total"><span>Чистый денежный поток / мес</span><b id="rm_net">1&nbsp;918 BYN</b></div>
+        </div>
+
+        <div class="section-title" style="margin-top:16px">Инвестиции</div>
+        <div class="rows">
+          <div class="r"><span>Оборудование (за 1 ЭЗС)</span><b id="r_eq">55&nbsp;000 BYN</b></div>
+          <div class="r"><span>СМР + ПИР на локацию, на 1 ЭЗС</span><b id="r_smrpir">75&nbsp;000 BYN</b></div>
+          <div class="r total"><span>CAPEX на 1 ЭЗС</span><b id="r_capex">130&nbsp;000 BYN</b></div>
+        </div>
+
+        <div class="section-title" style="margin-top:18px">Показатели по всей локации (<span id="loc_n">1</span> ЭЗС)</div>
+        <div class="card-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="kpi" id="kpiLocCapex"><div class="k-lbl">CAPEX на всю локацию</div><div class="k-val" id="k_loccapex">130&nbsp;000 BYN</div><div class="k-sub">оборуд.×N + СМР + ПИР</div></div>
+          <div class="kpi good" id="kpiLocNet"><div class="k-lbl">Чистый поток / год</div><div class="k-val" id="k_locnet">23&nbsp;021 BYN</div><div class="k-sub">по всей локации</div></div>
+          <div class="kpi good" id="kpiUnitPay"><div class="k-lbl">Окупаемость на 1 ЭЗС</div><div class="k-val" id="k_unitpay">5,6 лет</div><div class="k-sub">на 1 станцию</div></div>
+          <div class="kpi good" id="kpiLocPay"><div class="k-lbl">Окупаемость локации</div><div class="k-val" id="k_locpay">5,6 лет</div><div class="k-sub">вся площадка</div></div>
+        </div>
+        <div class="rows" style="margin-top:8px">
+          <div class="r"><span>Выручка по локации / год</span><b id="r_locrev">101&nbsp;760 BYN</b></div>
+          <div class="r sub2"><span>Выручка по локации / мес</span><b id="rm_locrev">8&nbsp;480 BYN</b></div>
+          <div class="r"><span>Чистый денежный поток по локации / год</span><b id="r_locnet">23&nbsp;021 BYN</b></div>
+          <div class="r sub2"><span>Чистый денежный поток по локации / мес</span><b id="rm_locnet">1&nbsp;918 BYN</b></div>
+          <div class="r total"><span>CAPEX на всю локацию</span><b id="r_loccapex">130&nbsp;000 BYN</b></div>
+        </div>
+
+        <div class="btns">
+          <button class="act save" id="btnSave" disabled="">Сохранить</button>
+          <button class="act approve" id="btnApprove" disabled="">Согласовать</button>
+          <button class="act reset" id="btnNew">Новая локация</button>
+        </div>
+        <div class="savemsg" id="saveMsg">Локация согласована.</div>
+        <div class="note">Согласование фиксирует расчёт: параметры такой локации больше нельзя изменить (она «идёт в стройку»). Сохранённые черновики можно открывать и редактировать.</div>
+      </section>
+
+      <section class="card">
+        <h2>Сохранённые и согласованные локации</h2>
+        <p class="sub">Списки вынесены на отдельные страницы с паролем — используйте вкладки вверху страницы: «Сохранённые локации» и «Согласованные локации».</p>
+      </section>
+    </div>
+  </div>
+
+  <section class="card">
+    <h2>Справочник эталонных локаций</h2>
+    <p class="sub">Для источника прокачки «Аналогичная локация». По строке на локацию в формате <b>адрес ; кВт ; прокачка</b> (координаты не обязательны; данные из Excel можно вставить как есть — колонки через табуляцию тоже распознаются).</p>
+    <div class="grid2" style="gap:14px">
+      <label class="field"><span class="lbl">Единица прокачки в справочнике</span>
+        <select id="ref_unit"><option value="month">кВт·ч в месяц</option><option value="day" selected="">кВт·ч в сутки</option></select>
+      </label>
+      <label class="field"><span class="lbl">&nbsp;</span><span style="font-size:12px;color:var(--muted)">Суточная прокачка пересчитывается в месячную × 30,4.</span></label>
+    </div>
+    <textarea id="ref_csv" rows="7" placeholder="г. Минск, Скорины 2 ; 160 ; 1894.96
+г. Минск, Рудобельская 3 ; 120 ; 3132.63"></textarea>
+    <div class="btns">
+      <button class="act save" id="btnLoadRef">Загрузить справочник</button>
+      <button class="act reset" id="btnClearRef">Очистить</button>
+    </div>
+    <div class="note" id="refStatus">Справочник пуст или формат не распознан.</div>
+  </section>
+  </div>
+
+  <section class="card" id="page-saved" style="display: none;">
+    <div id="gateSaved" style="display: none;">
+      <h2>Сохранённые локации</h2>
+      <p class="sub">Введите пароль для доступа к странице.</p>
+      <div class="grid2" style="gap:12px;max-width:420px">
+        <input type="password" id="pwSaved" placeholder="Пароль">
+        <button type="button" class="act save" id="pwSavedBtn">Открыть</button>
+      </div>
+      <div class="pwerr" id="pwSavedErr" style="display:none">Неверный пароль.</div>
+      <div class="pwnote">Пароль защищает отображение списка внутри страницы. Это не полноценная защита данных (см. пояснение).</div>
+    </div>
+    <div id="bodySaved" style="display: block;">
+      <h2>Сохранённые локации (черновики)</h2>
+      <p class="sub">Редактируемые расчёты. Откройте, чтобы продолжить работу, или отправьте на согласование.</p>
+      <div class="btns" style="margin-top:0;margin-bottom:12px"><button type="button" class="act save" id="btnExportSaved">Экспорт в Excel</button></div>
+      <div style="overflow-x:auto">
+        <table class="list">
+          <thead><tr><th>Адрес</th><th>Место</th><th>кВт</th><th class="num">Прокачка/мес</th><th class="num">CAPEX/ЭЗС</th><th class="num">Окуп., лет</th><th>Действия</th></tr></thead>
+          <tbody id="listBodySaved"><tr><td colspan="7" class="empty">Пока нет сохранённых локаций.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="page-approved" style="display: none;">
+    <div id="gateApproved" style="display: none;">
+      <h2>Согласованные локации</h2>
+      <p class="sub">Введите пароль для доступа к странице.</p>
+      <div class="grid2" style="gap:12px;max-width:420px">
+        <input type="password" id="pwApproved" placeholder="Пароль">
+        <button type="button" class="act save" id="pwApprovedBtn">Открыть</button>
+      </div>
+      <div class="pwerr" id="pwApprovedErr" style="display:none">Неверный пароль.</div>
+      <div class="pwnote">Пароль защищает отображение списка внутри страницы. Это не полноценная защита данных (см. пояснение).</div>
+    </div>
+    <div id="bodyApproved" style="display: block;">
+      <h2>Согласованные локации (идут в стройку)</h2>
+      <p class="sub">Зафиксированные расчёты. Параметры заблокированы; доступен просмотр.</p>
+      <div class="btns" style="margin-top:0;margin-bottom:12px"><button type="button" class="act save" id="btnExportApproved">Экспорт в Excel</button></div>
+      <div style="overflow-x:auto">
+        <table class="list">
+          <thead><tr><th>Адрес</th><th>Место</th><th>кВт</th><th class="num">Прокачка/мес</th><th class="num">CAPEX/ЭЗС</th><th class="num">Окуп., лет</th><th>Действия</th></tr></thead>
+          <tbody id="listBodyApproved"><tr><td>Минск, Голубева 3</td><td>Торговый центр</td><td class="num">120</td><td class="num">16&nbsp;000</td><td class="num">130&nbsp;000 BYN</td><td class="num">5,6</td><td style="white-space:nowrap"><button class="mini" data-act="view" data-id="L1787660065715">Просмотр</button></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <footer style="color:var(--muted);font-size:12px;text-align:center;margin-top:6px">Дашборд подготовлен ассистентом Maris · значения по умолчанию иллюстративные · BYN</footer>
+</div>
+
+<script>
+(function(){
+  var EQUIP={7:null,20:null,40:43000,50:43000,60:43000,80:47500,100:55000,120:55000,160:51667};
+  var THRU={7:{m:0,o:0},20:{m:0,o:0},40:{m:4000,o:4000},50:{m:5000,o:5000},60:{m:6000,o:6000},80:{m:8000,o:7000},100:{m:15000,o:12000},120:{m:16000,o:12000},160:{m:18000,o:13000}};
+  var APP_PCT=5, OPS_PCT=10, LS_KEY='ezs_locations_v2', REF_KEY='ezs_ref_v2', DAYS_M=30.4;
+
+  var FIELDS=['loc_city','loc_street','loc_house','loc_region','loc_type','loc_ownership','rent_variant','rent_kwh','rent_pct','rent_byn','el_in','el_out','eq_count','eq_power','eq_cost','smr','pir','prok_source','prok_analog','prok_manual_val'];
+  var CHECKS=['opex_app','opex_ops','use_manual_prok'];
+  var DEFAULTS={loc_city:'Минск',loc_street:'',loc_house:'',loc_region:'Минск',loc_type:'Торговый центр',loc_ownership:'Аренда',rent_variant:'byn',rent_kwh:'0.05',rent_pct:'12',rent_byn:'1000',el_in:'0.267',el_out:'0.53',eq_count:'1',eq_power:'120',eq_cost:'55000',smr:'60000',pir:'15000',prok_source:'power',prok_analog:'',prok_manual_val:'',opex_app:true,opex_ops:true,use_manual_prok:false};
+
+  var nf0=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0});
+  var nf1=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
+  function byn(x){return nf0.format(Math.round(x))+' BYN';}
+  function num(id){var e=document.getElementById(id);if(!e)return 0;var v=parseFloat(e.value);return isNaN(v)?0:v;}
+  function txt(id){var e=document.getElementById(id);return e?e.value:'';}
+  function chk(id){var e=document.getElementById(id);return e?e.checked:false;}
+  function el(id){return document.getElementById(id);}
+  function esc(s){return (s||'').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+  var currentId=null, currentStatus=null, REF=[], STORE=[];
+
+  function parseLine(line){
+    line=(line||'').trim(); if(!line)return null;
+    var parts;
+    if(/[\t;]/.test(line)) parts=line.split(/[\t;]/);
+    else{
+      var m=line.match(/^(.*?),\s*(-?\d+[.,]?\d*)\s*,\s*(-?\d+[.,]?\d*)\s*,\s*(\d+)\s*,\s*(-?\d+[.,]?\d*)\s*$/);
+      if(m) parts=[m[1],m[2],m[3],m[4],m[5]];
+      else{ var m2=line.match(/^(.*?),\s*(\d+)\s*,\s*(-?\d+[.,]?\d*)\s*$/); parts=m2?[m2[1],m2[2],m2[3]]:line.split(','); }
+    }
+    parts=parts.map(function(s){return (s||'').trim();});
+    var addr,kw,pr;
+    if(parts.length>=5){ addr=parts[0]; kw=parseFloat(parts[3].replace(',','.')); pr=parseFloat(parts[4].replace(',','.')); }
+    else if(parts.length===3){ addr=parts[0]; kw=parseFloat(parts[1].replace(',','.')); pr=parseFloat(parts[2].replace(',','.')); }
+    else return null;
+    if(!addr||isNaN(pr))return null;
+    return {addr:addr,kw:isNaN(kw)?0:kw,pr:pr};
+  }
+  function fillAnalog(){
+    var sel=el('prok_analog'); if(!sel)return; var cur=sel.value;
+    if(REF.length){
+      sel.innerHTML=REF.map(function(r){var a=esc(r.addr);return '<option value="'+a+'">'+a+' ('+r.kw+' кВт)</option>';}).join('');
+      for(var i=0;i<sel.options.length;i++){ if(sel.options[i].value===cur){sel.value=cur;break;} }
+    } else { sel.innerHTML='<option value="">— загрузите справочник ниже —</option>'; }
+  }
+  function applyRef(){
+    REF=[]; el('ref_csv').value.split('\n').forEach(function(l){var r=parseLine(l);if(r)REF.push(r);});
+    el('refStatus').textContent = REF.length ? ('Загружено локаций: '+REF.length+'. Единица: '+(txt('ref_unit')==='day'?'кВт·ч/сут':'кВт·ч/мес')+'.') : 'Справочник пуст или формат не распознан.';
+    fillAnalog();
+  }
+  function persistRef(){try{localStorage.setItem(REF_KEY,JSON.stringify({csv:el('ref_csv').value,unit:txt('ref_unit')}));}catch(e){}}
+  function loadRef(){try{return JSON.parse(localStorage.getItem(REF_KEY));}catch(e){return null;}}
+
+  function updateVisibility(){
+    el('rentBlock').style.display = txt('loc_ownership')==='Аренда'?'block':'none';
+    var v=txt('rent_variant');
+    el('rentPctF').style.display = v==='pct'?'block':'none';
+    el('rentKwhF').style.display = v==='kwh'?'block':'none';
+    el('rentBynF').style.display = (v!=='pct'&&v!=='kwh')?'block':'none';
+    var ps=txt('prok_source');
+    el('prokAnalogF').style.display = ps==='analog'?'block':'none';
+    el('geoNote').style.display = ps==='analog'?'block':'none';
+    var locked=el('btnSave').disabled;
+    el('prok_manual_val').disabled = locked || !chk('use_manual_prok');
+  }
+  function onPowerChange(){
+    var p=parseFloat(txt('eq_power')), c=EQUIP[p];
+    if(c!==null&&c!==undefined){ el('eq_cost').value=c; el('eqAuto').textContent='Справочник: '+byn(c); }
+    else { el('eqAuto').textContent='Нет в справочнике — введите стоимость вручную'; }
+  }
+
+  function compute(){
+    var region=txt('loc_region'), p=parseFloat(txt('eq_power')), N=Math.max(1,Math.round(num('eq_count')));
+    var thr=THRU[p]||{m:0,o:0};
+    var auto=region==='Минск'?thr.m:thr.o;
+    var src=txt('prok_source'), geo=null, modelProk;
+    if(src==='analog'){
+      var selA=txt('prok_analog'), m=null;
+      for(var i=0;i<REF.length;i++){ if(REF[i].addr===selA){m=REF[i];break;} }
+      var mult=txt('ref_unit')==='day'?DAYS_M:1;
+      modelProk=m?m.pr*mult:0; geo=m?{addr:m.addr,kw:m.kw,prokM:modelProk}:null;
+    }
+    else modelProk=auto;
+    var useManual=chk('use_manual_prok');
+    var prokM=useManual?num('prok_manual_val'):modelProk;
+    var prokY=prokM*12;
+
+    var elIn=num('el_in'), elOut=num('el_out');
+    var revenue=prokY*elOut, energyCost=prokY*elIn, grossMargin=revenue-energyCost;
+
+    var rent=0;
+    if(txt('loc_ownership')==='Аренда'){
+      var v=txt('rent_variant');
+      if(v==='pct') rent=revenue*num('rent_pct')/100;
+      else if(v==='kwh') rent=prokY*num('rent_kwh');
+      else rent=(num('rent_byn')*12)/N;
+    }
+    var app=chk('opex_app')?revenue*APP_PCT/100:0;
+    var ops=chk('opex_ops')?revenue*OPS_PCT/100:0;
+    var netCF=grossMargin-rent-app-ops;
+
+    var eqCost=num('eq_cost'), smrpirPer=(num('smr')+num('pir'))/N, capexPer=eqCost+smrpirPer;
+    var payback=netCF>0?capexPer/netCF:null;
+    var capexLoc=eqCost*N+num('smr')+num('pir'), revenueLoc=revenue*N, netLoc=netCF*N;
+    var paybackLoc=netLoc>0?capexLoc/netLoc:null;
+    var loadPct=p>0?prokM/(24*30*p)*100:0;
+
+    return {region:region,p:p,N:N,auto:auto,src:src,geo:geo,prokM:prokM,prokY:prokY,loadPct:loadPct,
+      revenue:revenue,energyCost:energyCost,grossMargin:grossMargin,rent:rent,app:app,ops:ops,netCF:netCF,
+      eqCost:eqCost,smrpirPer:smrpirPer,capexPer:capexPer,payback:payback,
+      capexLoc:capexLoc,revenueLoc:revenueLoc,netLoc:netLoc,paybackLoc:paybackLoc};
+  }
+
+  function recalc(){
+    updateVisibility();
+    var r=compute();
+    if(!chk('use_manual_prok')) el('prok_manual_val').value=Math.round(r.prokM);
+    el('prokAuto').textContent='Справочник мощности ('+r.p+' кВт, '+r.region+'): '+nf0.format(r.auto)+' кВт·ч/мес';
+    if(r.src==='analog'){
+      var g=el('geoNote');
+      if(r.geo){ g.className='geobox'; g.innerHTML='Аналог: <b>'+esc(r.geo.addr)+'</b> — '+r.geo.kw+' кВт · прокачка '+nf0.format(r.geo.prokM)+' кВт·ч/мес'; }
+      else { g.className='geobox empty'; g.textContent='Выберите локацию из справочника (загрузите его ниже).'; }
+    }
+    el('r_prok').textContent=nf0.format(r.prokM)+' кВт·ч/мес · '+nf0.format(r.prokY)+' кВт·ч/год';
+    el('r_rev').textContent=byn(r.revenue);
+    el('r_ecost').textContent='− '+byn(r.energyCost);
+    el('r_gm').textContent=byn(r.grossMargin);
+    el('r_rent').textContent='− '+byn(r.rent);
+    el('r_app').textContent='− '+byn(r.app);
+    el('r_ops').textContent='− '+byn(r.ops);
+    el('r_net').textContent=byn(r.netCF);
+    el('rm_prok').textContent=nf0.format(r.prokM)+' кВт·ч/мес';
+    el('rm_rev').textContent=byn(r.revenue/12);
+    el('rm_ecost').textContent='− '+byn(r.energyCost/12);
+    el('rm_gm').textContent=byn(r.grossMargin/12);
+    el('rm_rent').textContent='− '+byn(r.rent/12);
+    el('rm_app').textContent='− '+byn(r.app/12);
+    el('rm_ops').textContent='− '+byn(r.ops/12);
+    el('rm_net').textContent=byn(r.netCF/12);
+    el('r_eq').textContent=byn(r.eqCost);
+    el('r_smrpir').textContent=byn(r.smrpirPer);
+    el('r_capex').textContent=byn(r.capexPer);
+    el('loc_n').textContent=r.N;
+    el('k_loccapex').textContent=byn(r.capexLoc);
+    el('k_locnet').textContent=byn(r.netLoc);
+    el('kpiLocNet').className='kpi '+(r.netLoc>0?'good':'bad');
+    el('r_locrev').textContent=byn(r.revenueLoc);
+    el('rm_locrev').textContent=byn(r.revenueLoc/12);
+    el('r_locnet').textContent=byn(r.netLoc);
+    el('rm_locnet').textContent=byn(r.netLoc/12);
+    el('r_loccapex').textContent=byn(r.capexLoc);
+    var klp=el('k_locpay');
+    if(r.paybackLoc!==null){klp.textContent=nf1.format(r.paybackLoc)+' лет';el('kpiLocPay').className='kpi '+(r.paybackLoc<=6?'good':r.paybackLoc<=10?'warn':'bad');}
+    else{klp.textContent='не окупается';el('kpiLocPay').className='kpi bad';}
+    var kup=el('k_unitpay');
+    if(r.payback!==null){kup.textContent=nf1.format(r.payback)+' лет';el('kpiUnitPay').className='kpi '+(r.payback<=6?'good':r.payback<=10?'warn':'bad');}
+    else{kup.textContent='не окупается';el('kpiUnitPay').className='kpi bad';}
+    el('k_rev').textContent=byn(r.revenue);
+    el('k_net').textContent=byn(r.netCF);
+    el('kpiNet').className='kpi '+(r.netCF>0?'good':'bad');
+    el('k_capex').textContent=byn(r.capexPer);
+    el('k_load').textContent=nf1.format(r.loadPct)+' %';
+    var kp=el('k_payback');
+    if(r.payback!==null){kp.textContent=nf1.format(r.payback)+' лет';el('k_payback_sub').textContent='чистый поток '+byn(r.netCF)+'/год';}
+    else{kp.textContent='не окупается';el('k_payback_sub').textContent='чистый денежный поток ≤ 0 — проверьте тариф/прокачку/OPEX';}
+    return r;
+  }
+
+  function getState(){var o={};FIELDS.forEach(function(f){o[f]=el(f).value;});CHECKS.forEach(function(c){o[c]=el(c).checked;});return o;}
+  function setState(o){fillAnalog();FIELDS.forEach(function(f){if(o[f]!==undefined)el(f).value=o[f];});CHECKS.forEach(function(c){if(o[c]!==undefined)el(c).checked=o[c];});onPowerChange();recalc();}
+  function setLocked(locked){
+    FIELDS.forEach(function(f){el(f).disabled=locked;});CHECKS.forEach(function(c){el(c).disabled=locked;});
+    el('btnSave').disabled=locked;el('btnApprove').disabled=locked;
+    el('lockBanner').className='banner'+(locked?' show':'');
+  }
+  function flash(m){var e=el('saveMsg');if(!e)return;e.textContent=m;e.className='savemsg show';clearTimeout(flash._t);flash._t=setTimeout(function(){e.className='savemsg';},3200);}
+  function customConfirm(msg,yesLabel,onYes){
+    var ov=document.createElement('div');ov.className='modal-ov';
+    var box=document.createElement('div');box.className='modal';
+    var p=document.createElement('p');p.textContent=msg;box.appendChild(p);
+    var bb=document.createElement('div');bb.className='mbtns';
+    var no=document.createElement('button');no.className='act reset';no.textContent='Отмена';
+    var yes=document.createElement('button');yes.className='act approve';yes.textContent=yesLabel||'Да';
+    bb.appendChild(no);bb.appendChild(yes);box.appendChild(bb);ov.appendChild(box);document.body.appendChild(ov);
+    no.onclick=function(){document.body.removeChild(ov);};
+    yes.onclick=function(){document.body.removeChild(ov);onYes();};
+  }
+
+  function lsRead(){try{var v=JSON.parse(localStorage.getItem(LS_KEY));return (v&&v.length!==undefined)?v:null;}catch(e){return null;}}
+  function lsWrite(){try{localStorage.setItem(LS_KEY,JSON.stringify(STORE));}catch(e){}}
+  function snapshot(status){
+    var r=compute();
+    return {id:currentId||('L'+Date.now()),ts:Date.now(),status:status,data:getState(),
+      calc:{addr:(txt('loc_city')+', '+txt('loc_street')+' '+txt('loc_house')).trim(),type:txt('loc_type'),power:r.p,N:r.N,prokM:r.prokM,loadPct:r.loadPct,revenue:r.revenue,netCF:r.netCF,capexPer:r.capexPer,payback:r.payback,capexLoc:r.capexLoc,netLoc:r.netLoc,paybackLoc:r.paybackLoc}};
+  }
+  function saveEntry(status){
+    var snap=snapshot(status), i=-1;
+    for(var k=0;k<STORE.length;k++){if(STORE[k].id===snap.id){i=k;break;}}
+    if(i>=0)STORE[i]=snap;else STORE.push(snap);
+    lsWrite();currentId=snap.id;currentStatus=status;render();
+    flash(status==='Согласовано'?'Локация согласована и зафиксирована.':'Локация сохранена в список ниже.');
+  }
+  function render(){
+    var mkRow=function(x,acts){
+      var c=x.calc||{}, pb=(c.payback!==null&&c.payback!==undefined)?nf1.format(c.payback):'—';
+      return '<td>'+esc(c.addr||'—')+'</td><td>'+esc(c.type)+'</td><td class="num">'+c.power+'</td><td class="num">'+nf0.format(c.prokM)+'</td><td class="num">'+byn(c.capexPer)+'</td><td class="num">'+pb+'</td><td style="white-space:nowrap">'+acts+'</td>';
+    };
+    var drafts=STORE.filter(function(x){return x.status!=='Согласовано';}).reverse();
+    var appr=STORE.filter(function(x){return x.status==='Согласовано';}).reverse();
+    var sb=el('listBodySaved');
+    if(!drafts.length){sb.innerHTML='<tr><td colspan="7" class="empty">Пока нет сохранённых локаций.</td></tr>';}
+    else{sb.innerHTML='';drafts.forEach(function(x){var tr=document.createElement('tr');tr.innerHTML=mkRow(x,'<button class="mini" data-act="edit" data-id="'+x.id+'">Открыть</button><button class="mini appr" data-act="approve" data-id="'+x.id+'">Согласовать</button><button class="mini del" data-act="del" data-id="'+x.id+'">Удалить</button>');sb.appendChild(tr);});}
+    var ab=el('listBodyApproved');
+    if(!appr.length){ab.innerHTML='<tr><td colspan="7" class="empty">Пока нет согласованных локаций.</td></tr>';}
+    else{ab.innerHTML='';appr.forEach(function(x){var tr=document.createElement('tr');tr.innerHTML=mkRow(x,'<button class="mini" data-act="view" data-id="'+x.id+'">Просмотр</button>');ab.appendChild(tr);});}
+  }
+  function openEntry(id,lock){
+    var x=null;for(var k=0;k<STORE.length;k++){if(STORE[k].id===id){x=STORE[k];break;}}
+    if(!x)return; currentId=id;currentStatus=x.status;setLocked(false);setState(x.data);setLocked(lock);
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+
+  FIELDS.forEach(function(f){var e=el(f);if(e){e.addEventListener('input',recalc);e.addEventListener('change',recalc);}});
+  CHECKS.forEach(function(c){var e=el(c);if(e)e.addEventListener('change',recalc);});
+  el('eq_power').addEventListener('change',function(){onPowerChange();recalc();});
+  el('ref_unit').addEventListener('change',function(){applyRef();persistRef();recalc();});
+
+  el('btnSave').addEventListener('click',function(){saveEntry('Сохранено');});
+  el('btnApprove').addEventListener('click',function(){customConfirm('Согласовать локацию? После этого её параметры нельзя будет изменить.','Да, согласовать',function(){saveEntry('Согласовано');setLocked(true);});});
+  el('btnNew').addEventListener('click',function(){currentId=null;currentStatus=null;setLocked(false);setState(DEFAULTS);flash('Форма очищена — новый расчёт.');});
+  el('btnLoadRef').addEventListener('click',function(){applyRef();persistRef();recalc();});
+  el('btnClearRef').addEventListener('click',function(){el('ref_csv').value='';REF=[];fillAnalog();persistRef();el('refStatus').textContent='Справочник не загружен.';recalc();});
+
+  function listClick(e){
+    var b=e.target.closest?e.target.closest('button[data-act]'):null;if(!b)return;
+    var id=b.getAttribute('data-id'),act=b.getAttribute('data-act');
+    if(act==='edit'){openEntry(id,false);showPage('main');}
+    else if(act==='view'){openEntry(id,true);showPage('main');}
+    else if(act==='approve')customConfirm('Согласовать локацию? Параметры нельзя будет изменить.','Да, согласовать',function(){for(var k=0;k<STORE.length;k++){if(STORE[k].id===id){STORE[k].status='Согласовано';break;}}lsWrite();render();if(currentId===id)setLocked(true);flash('Локация согласована.');});
+    else if(act==='del')customConfirm('Удалить сохранённую локацию?','Удалить',function(){STORE=STORE.filter(function(e){return e.id!==id;});lsWrite();render();if(currentId===id){currentId=null;setLocked(false);setState(DEFAULTS);}flash('Локация удалена.');});
+  }
+  el('listBodySaved').addEventListener('click',listClick);
+  el('listBodyApproved').addEventListener('click',listClick);
+
+  var UNLOCK={saved:false,approved:false}, PW={saved:'121264',approved:'121265'};
+  function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
+  function setNav(page){
+    el('page-main').style.display=page==='main'?'block':'none';
+    el('page-saved').style.display=page==='saved'?'block':'none';
+    el('page-approved').style.display=page==='approved'?'block':'none';
+    var btns=document.querySelectorAll('.navbtn');
+    for(var i=0;i<btns.length;i++){btns[i].className='navbtn'+(btns[i].getAttribute('data-page')===page?' active':'');}
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function gateView(which){
+    el('gate'+cap(which)).style.display=UNLOCK[which]?'none':'block';
+    el('body'+cap(which)).style.display=UNLOCK[which]?'block':'none';
+  }
+  function showPage(page){ setNav(page); if(page==='saved'||page==='approved'){ gateView(page); render(); } }
+  function tryUnlock(which){
+    if(el('pw'+cap(which)).value===PW[which]){ UNLOCK[which]=true; el('pw'+cap(which)+'Err').style.display='none'; el('pw'+cap(which)).value=''; gateView(which); render(); }
+    else { el('pw'+cap(which)+'Err').style.display='block'; }
+  }
+  var navBtns=document.querySelectorAll('.navbtn');
+  for(var ni=0;ni<navBtns.length;ni++){(function(b){b.addEventListener('click',function(){showPage(b.getAttribute('data-page'));});})(navBtns[ni]);}
+  el('pwSavedBtn').addEventListener('click',function(){tryUnlock('saved');});
+  el('pwApprovedBtn').addEventListener('click',function(){tryUnlock('approved');});
+  el('pwSaved').addEventListener('keydown',function(e){if(e.key==='Enter')tryUnlock('saved');});
+  el('pwApproved').addEventListener('keydown',function(e){if(e.key==='Enter')tryUnlock('approved');});
+  el('btnExportSaved').addEventListener('click',function(){exportExcel('saved');});
+  el('btnExportApproved').addEventListener('click',function(){exportExcel('approved');});
+  function xEsc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+  function exportExcel(which){
+    var isAppr=which==='approved';
+    var rows=STORE.filter(function(x){return isAppr?(x.status==='Согласовано'):(x.status!=='Согласовано');}).reverse();
+    var head=['Адрес','Тип размещения','Кол-во ЭЗС','Мощность, кВт','Прокачка, кВт·ч/мес','Загрузка, %','Выручка/год, BYN','Чистый поток/год, BYN','CAPEX на 1 ЭЗС, BYN','Окупаемость, лет','CAPEX локации, BYN','Чистый поток локации/год, BYN','Окуп. локации, лет','Статус'];
+    var r0=function(v){return (v===undefined||v===null||isNaN(v))?'':Math.round(v);};
+    var r1=function(v){return (v===undefined||v===null||isNaN(v))?'':(Math.round(v*10)/10);};
+    var thead='<tr>'+head.map(function(h){return '<th>'+xEsc(h)+'</th>';}).join('')+'</tr>';
+    var trs=rows.map(function(x){var c=x.calc||{};var cells=[c.addr||'',c.type||'',c.N||'',c.power||'',r0(c.prokM),r1(c.loadPct),r0(c.revenue),r0(c.netCF),r0(c.capexPer),r1(c.payback),r0(c.capexLoc),r0(c.netLoc),r1(c.paybackLoc),x.status||''];return '<tr>'+cells.map(function(v){return '<td>'+xEsc(v)+'</td>';}).join('')+'</tr>';}).join('');
+    var html='<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta http-equiv="content-type" content="application/vnd.ms-excel; charset=UTF-8"></head><body><table border="1">'+thead+trs+'</table></body></html>';
+    var blob=new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel;charset=utf-8'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download=(isAppr?'Soglasovannye_lokacii':'Sohranennye_lokacii')+'_'+new Date().toISOString().slice(0,10)+'.xls';
+    document.body.appendChild(a);a.click();setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(a.href);},1500);
+  }
+
+  var rf=loadRef();
+  if(rf){ if(rf.csv!==undefined)el('ref_csv').value=rf.csv; if(rf.unit)el('ref_unit').value=rf.unit; }
+  STORE=lsRead()||[];
+  currentId=null; currentStatus=null;
+  applyRef(); setLocked(false); onPowerChange(); recalc(); render(); setNav('main');
+})();
+</script>
+
+
+</body></html>
