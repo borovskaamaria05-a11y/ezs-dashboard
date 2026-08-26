@@ -96,6 +96,11 @@
   .pbar{display:inline-block;width:96px;height:9px;background:#e5e7eb;border-radius:5px;overflow:hidden;vertical-align:middle;}
   .pbar-fill{height:100%;border-radius:5px;}
   .pbar-lbl{font-size:11px;color:var(--muted);margin-left:7px;font-variant-numeric:tabular-nums;}
+  .btn-fc{margin:4px 0 2px;padding:10px 16px;border:0;border-radius:9px;background:var(--brand);color:#fff;font-size:14px;font-weight:700;cursor:pointer;}
+  .btn-fc:hover{filter:brightness(1.05);}
+  .btn-fc:disabled{opacity:.6;cursor:default;}
+  .fc-status{font-size:12.5px;color:var(--muted);margin-top:6px;min-height:16px;line-height:1.4;}
+  .fc-status.ok{color:#16a34a;} .fc-status.err{color:#dc2626;} .fc-status.warn{color:#b45309;}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -175,7 +180,7 @@
         <div class="grid2" style="gap:12px">
           <label class="field"><span class="lbl">Количество ЭЗС на локации <span class="unit">шт.</span></span><input type="number" id="eq_count" value="1" min="1" step="1" disabled=""></label>
           <label class="field"><span class="lbl">Мощность оборудования <span class="unit">кВт (справочник)</span></span>
-            <select id="eq_power" disabled="">
+            <select id="eq_power">
               <option value="7">7</option><option value="20">20</option><option value="40">40</option>
               <option value="50">50</option><option value="60">60</option><option value="80">80</option>
               <option value="100">100</option><option value="120" selected="">120</option><option value="160">160</option>
@@ -189,10 +194,13 @@
         </div>
 
         <div class="section-title" style="margin-top:8px">Прогнозная реализация</div>
+        <label class="field"><span class="lbl">Адрес локации <span class="unit">для прогноза</span></span><input type="text" id="fc_addr" placeholder="напр. Минск, Логойский тракт 47" value="Минск, Логойский тракт 47"></label>
+        <button type="button" id="btnForecast" class="btn-fc">Спрогнозировать реализацию</button>
+        <div id="fcStatus" class="fc-status"></div>
         <input type="hidden" id="prok_forecast" value="18000">
         <div class="geobox" id="forecastBox">Прогнозная реализация на данной локации: <b id="forecastVal">18&nbsp;000 кВт·ч/мес</b><span id="forecastNote" style="display:block;margin-top:5px;font-size:12px;font-weight:400;color:var(--muted)">Логойский тракт 47 (АЗС А-100), Минск · тип: АЗС / транзит у МКАД · оценка по методике (≈63 балла, средняя полоса) с поправкой на плотную конкуренцию (23 ЭЗС в радиусе 3 км) и сверкой с фактом Forevo по АЗС А-100.</span></div>
-        <div class="checkline" style="margin-top:10px"><input type="checkbox" id="use_manual_prok" disabled=""><div class="ct"><b>Внести своё значение прокачки</b><span>По умолчанию для окупаемости берётся прогноз модели. Включите, чтобы задать прокачку вручную — окупаемость пересчитается по нему.</span></div></div>
-        <label class="field" id="prokManualF" style="display:none"><span class="lbl">Своя прокачка на 1 ЭЗС <span class="unit">кВт·ч/мес</span></span><input type="number" id="prok_manual_val" step="100" disabled=""></label>
+        <div class="checkline" style="margin-top:10px"><input type="checkbox" id="use_manual_prok"><div class="ct"><b>Внести своё значение прокачки</b><span>По умолчанию для окупаемости берётся прогноз модели. Включите, чтобы задать прокачку вручную — окупаемость пересчитается по нему.</span></div></div>
+        <label class="field" id="prokManualF" style="display:none"><span class="lbl">Своя прокачка на 1 ЭЗС <span class="unit">кВт·ч/мес</span></span><input type="number" id="prok_manual_val" step="100"></label>
       </section>
     </div>
 
@@ -425,7 +433,7 @@
     var useM=chk('use_manual_prok');
     el('prokManualF').style.display = useM?'block':'none';
     var locked=el('btnSave').disabled;
-    el('prok_manual_val').disabled = locked || !useM;
+    el('prok_manual_val').disabled = !useM;
     if(useM && el('prok_manual_val').value==='') el('prok_manual_val').value=Math.round(num('prok_forecast'));
   }
   function onPowerChange(){
@@ -687,6 +695,113 @@
     a.download=(isAppr?'Soglasovannye_lokacii':'Sohranennye_lokacii')+'_'+new Date().toISOString().slice(0,10)+'.xls';
     document.body.appendChild(a);a.click();setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(a.href);},1500);
   }
+
+
+  // ---------- Прогноз реализации по адресу: карты (Nominatim+Overpass) + факт Forevo ----------
+  var FOREVO_FC={
+    base:{transit:20000, city_major:14000, city:11000, region:7500},
+    typeName:{transit:'АЗС / транзит', city_major:'город, крупная магистраль', city:'город', region:'регион'},
+    medianAll:13376
+  };
+  var lastFc=null;
+  function fcClamp(v,lo,hi){ return v<lo?lo:(v>hi?hi:v); }
+  function fcMinsk(s){ s=(s||'').toLowerCase(); return s.indexOf('минск')>=0 || s.indexOf('minsk')>=0; }
+  function fcPowerCoef(p){ return fcClamp((p||120)/120, 0.55, 1.4); }
+  function fcCompCoef(n){ return fcClamp(1 - 0.06*Math.sqrt(Math.max(0,n-2)), 0.55, 1.05); }
+  function fcForecast(type,nComp,power,isMinsk){
+    var base=FOREVO_FC.base[type]||FOREVO_FC.base.city;
+    var v=base*fcPowerCoef(power)*(isMinsk?1.0:0.8)*fcCompCoef(nComp);
+    return Math.round(v/500)*500;
+  }
+  function fcStatus(msg,kind){ var s=el('fcStatus'); if(s){ s.textContent=msg; s.className='fc-status'+(kind?(' '+kind):''); } }
+  function fcIsForevo(op){ op=(op||'').toLowerCase(); return op.indexOf('forevo')>=0 || op.indexOf('форево')>=0; }
+  function fcOverpass(lat,lng,radius){
+    var q='[out:json][timeout:25];('
+      +'node["amenity"="charging_station"](around:'+radius+','+lat+','+lng+');'
+      +'way["amenity"="charging_station"](around:'+radius+','+lat+','+lng+');'
+      +'node["amenity"="fuel"](around:350,'+lat+','+lng+');'
+      +'way["amenity"="fuel"](around:350,'+lat+','+lng+');'
+      +');out center tags;';
+    var mirrors=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://lz4.overpass-api.de/api/interpreter'];
+    function tryOne(i){
+      if(i>=mirrors.length) return Promise.reject(new Error('overpass'));
+      return fetch(mirrors[i],{method:'POST',body:'data='+encodeURIComponent(q)})
+        .then(function(r){ if(!r.ok) throw new Error('http'); return r.json(); })
+        .catch(function(){ return tryOne(i+1); });
+    }
+    return tryOne(0);
+  }
+  function fcApply(fc,type,nComp,radiusKm,isMinsk,disp,shownAddr,power,partial){
+    el('prok_forecast').value=fc;
+    var fv=el('forecastVal'); if(fv) fv.textContent=nf0.format(fc)+' кВт·ч/мес';
+    var note=el('forecastNote');
+    if(note){
+      if(partial){
+        note.textContent=shownAddr+' · тип: '+(isMinsk?'город':'регион')+' · конкурентов OSM отдать не удалось (сеть/лимит) — прогноз без поправки на конкуренцию. Повторите или задайте значение вручную ниже.';
+      } else {
+        note.textContent=shownAddr+' · тип: '+FOREVO_FC.typeName[type]+(isMinsk?' · Минск':' · регион')
+          +' · конкурентов в радиусе '+radiusKm+' км: '+nComp
+          +' · база Forevo по типу '+nf0.format(FOREVO_FC.base[type])+' кВт·ч, коэф. мощности '+(Math.round(fcPowerCoef(power)*100)/100)
+          +', поправка на конкуренцию. Значение можно переопределить вручную ниже.';
+      }
+    }
+    lastFc={type:type,nComp:nComp,isMinsk:isMinsk};
+  }
+  function runForecast(){
+    var addr=(el('fc_addr')?el('fc_addr').value:'').trim();
+    if(!addr){ fcStatus('Введите адрес локации.','err'); return; }
+    var btn=el('btnForecast'); if(btn) btn.disabled=true;
+    fcStatus('Определяю координаты по адресу…');
+    var geoUrl='https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ru&q='+encodeURIComponent(addr+', Беларусь');
+    fetch(geoUrl,{headers:{'Accept':'application/json'}})
+      .then(function(r){ return r.json(); })
+      .then(function(g){
+        if(!g || !g.length){ throw new Error('geo'); }
+        var lat=parseFloat(g[0].lat), lng=parseFloat(g[0].lon), disp=g[0].display_name||addr;
+        var isMinsk=fcMinsk(disp)||fcMinsk(addr);
+        var radiusKm=isMinsk?3:5;
+        var power=parseFloat(txt('eq_power'))||120;
+        fcStatus('Ищу конкурентов в радиусе '+radiusKm+' км…');
+        return fcOverpass(lat,lng,radiusKm*1000).then(function(o){
+          var comps=[], fuelNear=false;
+          (o.elements||[]).forEach(function(e){
+            var t=e.tags||{}, elat=(e.lat==null?(e.center&&e.center.lat):e.lat), elng=(e.lon==null?(e.center&&e.center.lon):e.lon);
+            if(elat==null||elng==null) return;
+            if(t.amenity==='fuel'){ fuelNear=true; return; }
+            if(t.amenity==='charging_station'){
+              comps.push({name:(t.name||t.operator||t.network||'ЭЗС'), operator:(t.operator||t.network||''), lat:elat, lng:elng, power:(t['charging_station:output']||t.maxpower||'')});
+            }
+          });
+          var nComp=comps.filter(function(c){ return !fcIsForevo(c.operator)&&!fcIsForevo(c.name); }).length;
+          var type=fuelNear?'transit':(isMinsk?'city_major':'region');
+          var fc=fcForecast(type,nComp,power,isMinsk);
+          fcApply(fc,type,nComp,radiusKm,isMinsk,disp,addr,power,false);
+          MAP_DATA={target:{name:'Локация прогноза',addr:disp,lat:lat,lng:lng}, radiusKm:radiusKm, competitors:comps};
+          if(mapObj){ drawMap(); }
+          recalc();
+          fcStatus('Готово: прогноз '+nf0.format(fc)+' кВт·ч/мес, конкурентов '+nComp+'. Данные добавлены на вкладку «Карта».','ok');
+          if(btn) btn.disabled=false;
+        }).catch(function(){
+          var type=isMinsk?'city_major':'region';
+          var fc=fcForecast(type,3,power,isMinsk);
+          fcApply(fc,type,3,radiusKm,isMinsk,disp,addr,power,true);
+          MAP_DATA={target:{name:'Локация прогноза',addr:disp,lat:lat,lng:lng}, radiusKm:radiusKm, competitors:[]};
+          if(mapObj){ drawMap(); }
+          recalc();
+          fcStatus('Координаты найдены, конкурентов OSM не отдал (сеть/лимит). Прогноз без поправки на конкуренцию.','warn');
+          if(btn) btn.disabled=false;
+        });
+      })
+      .catch(function(){
+        fcStatus('Не удалось определить координаты. Уточните адрес (город, улица, дом) и повторите.','err');
+        if(btn) btn.disabled=false;
+      });
+  }
+  if(el('btnForecast')) el('btnForecast').addEventListener('click',runForecast);
+  if(el('fc_addr')) el('fc_addr').addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); runForecast(); } });
+  if(el('use_manual_prok')) el('use_manual_prok').addEventListener('change',recalc);
+  if(el('prok_manual_val')) el('prok_manual_val').addEventListener('input',recalc);
+  if(el('eq_power')) el('eq_power').addEventListener('change',function(){ onPowerChange(); if(lastFc){ var p=parseFloat(txt('eq_power'))||120; var fc=fcForecast(lastFc.type,lastFc.nComp,p,lastFc.isMinsk); el('prok_forecast').value=fc; var fv=el('forecastVal'); if(fv) fv.textContent=nf0.format(fc)+' кВт·ч/мес'; } recalc(); });
 
   STORE=lsRead()||[];
   currentId=null; currentStatus=null;
