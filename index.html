@@ -757,55 +757,69 @@
     if(el('fc_addr')) el('fc_addr').value=addr;
     return addr;
   }
+  function fcGeoUrls(){
+    var city=(el('loc_city')?el('loc_city').value:'').trim();
+    var street=(el('loc_street')?el('loc_street').value:'').trim();
+    var house=(el('loc_house')?el('loc_house').value:'').trim();
+    var sd=(street+' '+house).trim();
+    var base='https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ru&countrycodes=by';
+    var urls=[];
+    if(sd && city){ urls.push(base+'&street='+encodeURIComponent(sd)+'&city='+encodeURIComponent(city)); }
+    if(sd && city){ urls.push(base+'&q='+encodeURIComponent(sd+', '+city+', Беларусь')); }
+    if(sd){ urls.push(base+'&q='+encodeURIComponent(sd+', Беларусь')); }
+    if(city){ urls.push(base+'&q='+encodeURIComponent(city+', Беларусь')); }
+    return urls;
+  }
+  function fcGeocode(i,urls){
+    if(i>=urls.length) return Promise.reject(new Error('geo'));
+    return fetch(urls[i],{headers:{'Accept':'application/json'}})
+      .then(function(r){ return r.json(); })
+      .then(function(g){ if(g && g.length){ return g[0]; } return fcGeocode(i+1,urls); })
+      .catch(function(){ return fcGeocode(i+1,urls); });
+  }
   function runForecast(){
     var addr=fcSyncAddr();
-    if(!addr){ fcStatus('Введите адрес локации.','err'); return; }
+    if(!addr){ fcStatus('Заполните город, улицу и дом в блоке «Локация» выше.','err'); return; }
     var btn=el('btnForecast'); if(btn) btn.disabled=true;
+    var city=(el('loc_city')?el('loc_city').value:'').trim();
+    var isMinsk=fcMinsk(city)||fcMinsk(addr);
+    var radiusKm=isMinsk?3:5;
+    var power=parseFloat(txt('eq_power'))||120;
     fcStatus('Определяю координаты по адресу…');
-    var geoUrl='https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ru&q='+encodeURIComponent(addr+', Беларусь');
-    fetch(geoUrl,{headers:{'Accept':'application/json'}})
-      .then(function(r){ return r.json(); })
-      .then(function(g){
-        if(!g || !g.length){ throw new Error('geo'); }
-        var lat=parseFloat(g[0].lat), lng=parseFloat(g[0].lon), disp=g[0].display_name||addr;
-        var isMinsk=fcMinsk(disp)||fcMinsk(addr);
-        var radiusKm=isMinsk?3:5;
-        var power=parseFloat(txt('eq_power'))||120;
-        fcStatus('Ищу конкурентов в радиусе '+radiusKm+' км…');
-        return fcOverpass(lat,lng,radiusKm*1000).then(function(o){
-          var comps=[], fuelNear=false;
-          (o.elements||[]).forEach(function(e){
-            var t=e.tags||{}, elat=(e.lat==null?(e.center&&e.center.lat):e.lat), elng=(e.lon==null?(e.center&&e.center.lon):e.lon);
-            if(elat==null||elng==null) return;
-            if(t.amenity==='fuel'){ fuelNear=true; return; }
-            if(t.amenity==='charging_station'){
-              comps.push({name:(t.name||t.operator||t.network||'ЭЗС'), operator:(t.operator||t.network||''), lat:elat, lng:elng, power:(t['charging_station:output']||t.maxpower||'')});
-            }
-          });
-          var nComp=comps.filter(function(c){ return !fcIsForevo(c.operator)&&!fcIsForevo(c.name); }).length;
-          var type=fuelNear?'transit':(isMinsk?'city_major':'region');
-          var fc=fcForecast(type,nComp,power,isMinsk);
-          fcApply(fc,type,nComp,radiusKm,isMinsk,disp,addr,power,false);
-          MAP_DATA={target:{name:'Локация прогноза',addr:disp,lat:lat,lng:lng}, radiusKm:radiusKm, competitors:comps};
-          if(mapObj){ drawMap(); }
-          recalc();
-          fcStatus('Готово: прогноз '+nf0.format(fc)+' кВт·ч/мес, конкурентов '+nComp+'. Данные добавлены на вкладку «Карта».','ok');
-          if(btn) btn.disabled=false;
-        }).catch(function(){
-          var type=isMinsk?'city_major':'region';
-          var fc=fcForecast(type,3,power,isMinsk);
-          fcApply(fc,type,3,radiusKm,isMinsk,disp,addr,power,true);
-          MAP_DATA={target:{name:'Локация прогноза',addr:disp,lat:lat,lng:lng}, radiusKm:radiusKm, competitors:[]};
-          if(mapObj){ drawMap(); }
-          recalc();
-          fcStatus('Координаты найдены, конкурентов OSM не отдал (сеть/лимит). Прогноз без поправки на конкуренцию.','warn');
-          if(btn) btn.disabled=false;
+    fcGeocode(0,fcGeoUrls()).then(function(g0){
+      var lat=parseFloat(g0.lat), lng=parseFloat(g0.lon), disp=g0.display_name||addr;
+      fcStatus('Ищу конкурентов в радиусе '+radiusKm+' км…');
+      return fcOverpass(lat,lng,radiusKm*1000).then(function(o){
+        var comps=[], fuelNear=false;
+        (o.elements||[]).forEach(function(e){
+          var t=e.tags||{}, elat=(e.lat==null?(e.center&&e.center.lat):e.lat), elng=(e.lon==null?(e.center&&e.center.lon):e.lon);
+          if(elat==null||elng==null) return;
+          if(t.amenity==='fuel'){ fuelNear=true; return; }
+          if(t.amenity==='charging_station'){ comps.push({name:(t.name||t.operator||t.network||'ЭЗС'), operator:(t.operator||t.network||''), lat:elat, lng:elng, power:(t['charging_station:output']||t.maxpower||'')}); }
         });
-      })
-      .catch(function(){
-        fcStatus('Не удалось определить координаты. Уточните адрес (город, улица, дом) и повторите.','err');
+        var nComp=comps.filter(function(c){ return !fcIsForevo(c.operator)&&!fcIsForevo(c.name); }).length;
+        var type=fuelNear?'transit':(isMinsk?'city_major':'region');
+        var fc=fcForecast(type,nComp,power,isMinsk);
+        fcApply(fc,type,nComp,radiusKm,isMinsk,disp,addr,power,false);
+        MAP_DATA={target:{name:'Локация прогноза',addr:disp,lat:lat,lng:lng}, radiusKm:radiusKm, competitors:comps};
+        if(mapObj){ drawMap(); }
+        recalc();
+        fcStatus('Готово: прогноз '+nf0.format(fc)+' кВт·ч/мес, конкурентов '+nComp+'. Данные добавлены на вкладку «Карта».','ok');
+        if(btn) btn.disabled=false;
+      }).catch(function(){
+        var type=isMinsk?'city_major':'region';
+        var fc=fcForecast(type,3,power,isMinsk);
+        fcApply(fc,type,3,radiusKm,isMinsk,disp,addr,power,true);
+        MAP_DATA={target:{name:'Локация прогноза',addr:disp,lat:lat,lng:lng}, radiusKm:radiusKm, competitors:[]};
+        if(mapObj){ drawMap(); }
+        recalc();
+        fcStatus('Координаты найдены, конкурентов OSM не отдал (сеть/лимит). Прогноз без поправки на конкуренцию.','warn');
         if(btn) btn.disabled=false;
       });
+    }).catch(function(){
+      fcStatus('Не удалось определить координаты. Проверьте улицу и дом в блоке «Локация» выше и повторите.','err');
+      if(btn) btn.disabled=false;
+    });
   }
   if(el('btnForecast')) el('btnForecast').addEventListener('click',runForecast);
   ['loc_city','loc_street','loc_house'].forEach(function(id){ var e=el(id); if(e){ e.addEventListener('input',fcSyncAddr); } });
