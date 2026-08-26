@@ -1151,6 +1151,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
   function recalc(){
     updateVisibility();
+    fcSyncAddr();
     var r=compute();
     var fv=el('forecastVal'); if(fv) fv.textContent=nf0.format(r.forecast)+' кВт·ч/мес';
     el('r_prok').textContent=nf0.format(r.prokM)+' кВт·ч/мес · '+nf0.format(r.prokY)+' кВт·ч/год';
@@ -1510,7 +1511,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     });
   }
   if(el('btnForecast')) el('btnForecast').addEventListener('click',runForecast);
-  ['loc_city','loc_street','loc_house'].forEach(function(id){ var e=el(id); if(e){ e.addEventListener('input',fcSyncAddr); } });
+  ['loc_city','loc_street','loc_house'].forEach(function(id){ var e=el(id); if(e){ e.addEventListener('input',function(){ fcSyncAddr(); var a=(el('fc_addr')?el('fc_addr').value:''); var nt=el('forecastNote'); if(nt){ nt.textContent=(a?('Адрес: '+a+'. '):'')+'Нажмите «Спрогнозировать реализацию», чтобы рассчитать прогноз для этого адреса.'; } }); } });
   fcSyncAddr();
   if(el('fc_addr')) el('fc_addr').addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); runForecast(); } });
   if(el('use_manual_prok')) el('use_manual_prok').addEventListener('change',recalc);
