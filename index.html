@@ -1236,7 +1236,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   function lsWrite(){try{localStorage.setItem(LS_KEY,JSON.stringify(STORE));}catch(e){}}
   function snapshot(status){
     var r=compute();
-    return {id:currentId||('L'+Date.now()),ts:Date.now(),status:status,data:getState(),map:MAP_DATA,
+    return {id:currentId||('L'+Date.now()),ts:Date.now(),status:status,data:getState(),map:MAP_DATA,note:(el('forecastNote')?el('forecastNote').innerHTML:''),fcAddr:(el('fc_addr')?el('fc_addr').value:''),
       calc:{addr:(txt('loc_city')+', '+txt('loc_street')+' '+txt('loc_house')).trim(),type:txt('loc_type'),power:r.p,N:r.N,prokM:r.prokM,loadPct:r.loadPct,revenue:r.revenue,netCF:r.netCF,capexPer:r.capexPer,payback:r.payback,capexLoc:r.capexLoc,netLoc:r.netLoc,paybackLoc:r.paybackLoc}};
   }
   function saveEntry(status){
@@ -1262,7 +1262,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   }
   function openEntry(id,lock){
     var x=null;for(var k=0;k<STORE.length;k++){if(STORE[k].id===id){x=STORE[k];break;}}
-    if(!x)return; currentId=id;currentStatus=x.status;setLocked(false);setState(x.data);if(x.map)MAP_DATA=x.map;drawMap();setLocked(lock);
+    if(!x)return; currentId=id;currentStatus=x.status;setLocked(false);setState(x.data);var _fa=fcSyncAddr();if(x.map)MAP_DATA=x.map;drawMap();if(el('forecastNote')){if(x.note)el('forecastNote').innerHTML=x.note;else el('forecastNote').textContent=_fa+' · прогноз восстановлен из сохранённого расчёта.';}setLocked(lock);
     window.scrollTo({top:0,behavior:'smooth'});
   }
 
