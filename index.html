@@ -118,8 +118,8 @@
         <p class="sub">Адрес и характер размещения ЭЗС.</p>
         <label class="field"><span class="lbl">Город размещения</span><input type="text" id="loc_city" value="Минск" disabled=""></label>
         <div class="grid2" style="gap:12px">
-          <label class="field"><span class="lbl">Улица</span><input type="text" id="loc_street" placeholder="пр-т Независимости" disabled=""></label>
-          <label class="field"><span class="lbl">Дом</span><input type="text" id="loc_house" placeholder="95" disabled=""></label>
+          <label class="field"><span class="lbl">Улица</span><input type="text" id="loc_street" placeholder="пр-т Независимости" value="Логойский тракт" disabled=""></label>
+          <label class="field"><span class="lbl">Дом</span><input type="text" id="loc_house" placeholder="95" value="47" disabled=""></label>
         </div>
         <label class="field"><span class="lbl">Регион для справочника мощности</span>
           <select id="loc_region" disabled=""><option>Минск</option><option>Область</option></select>
@@ -127,7 +127,7 @@
         <label class="field"><span class="lbl">Тип / место размещения</span>
           <select id="loc_type" disabled="">
             <option>Паркинг индивидуальный</option><option>Паркинг общественный</option>
-            <option selected="">Торговый центр</option><option>ХАБ</option><option>АЗС</option>
+            <option>Торговый центр</option><option>ХАБ</option><option selected="">АЗС</option>
             <option>Жилая застройка</option><option>Трасса</option>
           </select>
         </label>
@@ -181,8 +181,8 @@
         </div>
 
         <div class="section-title" style="margin-top:8px">Прогнозная реализация</div>
-        <input type="hidden" id="prok_forecast" value="16000">
-        <div class="geobox" id="forecastBox">Прогнозная реализация на данной локации: <b id="forecastVal">16&nbsp;000 кВт·ч/мес</b><span id="forecastNote" style="display:block;margin-top:5px;font-size:12px;font-weight:400;color:var(--muted)">Иллюстративное значение. Укажите адрес в чате — модель проанализирует локацию по картам и конкурентам и подставит прогноз для неё.</span></div>
+        <input type="hidden" id="prok_forecast" value="18000">
+        <div class="geobox" id="forecastBox">Прогнозная реализация на данной локации: <b id="forecastVal">18&nbsp;000 кВт·ч/мес</b><span id="forecastNote" style="display:block;margin-top:5px;font-size:12px;font-weight:400;color:var(--muted)">Логойский тракт 47 (АЗС А-100), Минск · тип: АЗС / транзит у МКАД · оценка по методике (≈63 балла, средняя полоса) с поправкой на плотную конкуренцию (23 ЭЗС в радиусе 3 км) и сверкой с фактом Forevo по АЗС А-100.</span></div>
         <div class="checkline" style="margin-top:10px"><input type="checkbox" id="use_manual_prok" disabled=""><div class="ct"><b>Внести своё значение прокачки</b><span>По умолчанию для окупаемости берётся прогноз модели. Включите, чтобы задать прокачку вручную — окупаемость пересчитается по нему.</span></div></div>
         <label class="field" id="prokManualF" style="display:none"><span class="lbl">Своя прокачка на 1 ЭЗС <span class="unit">кВт·ч/мес</span></span><input type="number" id="prok_manual_val" step="100" disabled=""></label>
       </section>
@@ -337,7 +337,7 @@
 (function(){
   var EQUIP={7:null,20:null,40:43000,50:43000,60:43000,80:47500,100:55000,120:55000,160:51667};
   var APP_PCT=5, OPS_PCT=10, LS_KEY='ezs_locations_v2';
-  var MAP_DATA={target:null,radiusKm:3,competitors:[]};
+  var MAP_DATA={target:{name:'ЭЗС Логойский тракт 47 (АЗС А-100)',addr:'Минск, Логойский тракт 47',lat:53.9593,lng:27.6287},radiusKm:3,competitors:[{name:'Malanka',operator:'Malanka (Белоруснефть)',lat:53.961195,lng:27.625685},{name:'Белоруснефть № 071',operator:'Malanka (Белоруснефть)',lat:53.95515,lng:27.620291},{name:'Malanka № 106',operator:'Malanka (Белоруснефть)',lat:53.958107,lng:27.605361},{name:'ЭЗС (оператор не указан)',operator:'',lat:53.965311,lng:27.657852},{name:'ЭЗС (оператор не указан)',operator:'',lat:53.965281,lng:27.657842},{name:'Минсктранс',operator:'Минсктранс',lat:53.942904,lng:27.642237},{name:'ЭЗС (оператор не указан)',operator:'',lat:53.961085,lng:27.662338},{name:'ЭЗС (оператор не указан)',operator:'',lat:53.957831,lng:27.662362},{name:'ЭЗС (оператор не указан)',operator:'',lat:53.957348,lng:27.664723},{name:'ЭЗС (оператор не указан)',operator:'',lat:53.95708,lng:27.664996},{name:'ЭЗС (оператор не указан)',operator:'',lat:53.952332,lng:27.663452},{name:'ЭЗС (оператор не указан)',operator:'',lat:53.958812,lng:27.665596},{name:'for evo (своя сеть)',operator:'for evo',lat:53.959372,lng:27.665577},{name:'ООО "ЧопперПлюс"',operator:'ООО "ЧопперПлюс"',lat:53.961304,lng:27.666032},{name:'ООО "ЧопперПлюс"',operator:'ООО "ЧопперПлюс"',lat:53.961186,lng:27.66684},{name:'Malanka (Белоруснефть)',operator:'Malanka (Белоруснефть)',lat:53.943044,lng:27.654992},{name:'Белоруснефть №012',operator:'Malanka (Белоруснефть)',lat:53.944935,lng:27.599208},{name:'ЭЗС (оператор не указан)',operator:'',lat:53.959962,lng:27.66735},{name:'ЭЗС (оператор не указан)',operator:'',lat:53.955656,lng:27.669235},{name:'ЭЗС (оператор не указан)',operator:'',lat:53.955693,lng:27.669215},{name:'ЭЗС (оператор не указан)',operator:'',lat:53.955723,lng:27.66919},{name:'Malanka',operator:'Malanka (Белоруснефть)',lat:53.944361,lng:27.665362},{name:'Autoidea',operator:'Autoidea',lat:53.971814,lng:27.588243}]};
 
   var FIELDS=['loc_city','loc_street','loc_house','loc_region','loc_type','loc_ownership','rent_variant','rent_kwh','rent_pct','rent_byn','el_in','el_out','eq_count','eq_power','eq_cost','smr','pir','prok_forecast','prok_manual_val'];
   var CHECKS=['opex_app','opex_ops','use_manual_prok'];
