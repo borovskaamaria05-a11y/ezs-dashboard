@@ -194,7 +194,7 @@
         </div>
 
         <div class="section-title" style="margin-top:8px">Прогнозная реализация</div>
-        <label class="field"><span class="lbl">Адрес локации <span class="unit">для прогноза</span></span><input type="text" id="fc_addr" placeholder="напр. Минск, Логойский тракт 47" value="Минск, Логойский тракт 47"></label>
+        <label class="field"><span class="lbl">Адрес локации <span class="unit">подставляется из блока «Локация» выше</span></span><input type="text" id="fc_addr" readonly="" placeholder="заполнится автоматически из адреса выше"></label>
         <button type="button" id="btnForecast" class="btn-fc">Спрогнозировать реализацию</button>
         <div id="fcStatus" class="fc-status"></div>
         <input type="hidden" id="prok_forecast" value="18000">
@@ -747,8 +747,18 @@
     }
     lastFc={type:type,nComp:nComp,isMinsk:isMinsk};
   }
+  function fcSyncAddr(){
+    var city=(el('loc_city')?el('loc_city').value:'').trim();
+    var street=(el('loc_street')?el('loc_street').value:'').trim();
+    var house=(el('loc_house')?el('loc_house').value:'').trim();
+    var sh=(street+' '+house).trim();
+    var parts=[]; if(city) parts.push(city); if(sh) parts.push(sh);
+    var addr=parts.join(', ');
+    if(el('fc_addr')) el('fc_addr').value=addr;
+    return addr;
+  }
   function runForecast(){
-    var addr=(el('fc_addr')?el('fc_addr').value:'').trim();
+    var addr=fcSyncAddr();
     if(!addr){ fcStatus('Введите адрес локации.','err'); return; }
     var btn=el('btnForecast'); if(btn) btn.disabled=true;
     fcStatus('Определяю координаты по адресу…');
@@ -798,6 +808,8 @@
       });
   }
   if(el('btnForecast')) el('btnForecast').addEventListener('click',runForecast);
+  ['loc_city','loc_street','loc_house'].forEach(function(id){ var e=el(id); if(e){ e.addEventListener('input',fcSyncAddr); } });
+  fcSyncAddr();
   if(el('fc_addr')) el('fc_addr').addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); runForecast(); } });
   if(el('use_manual_prok')) el('use_manual_prok').addEventListener('change',recalc);
   if(el('prok_manual_val')) el('prok_manual_val').addEventListener('input',recalc);
