@@ -101,6 +101,10 @@
   .btn-fc:disabled{opacity:.6;cursor:default;}
   .fc-status{font-size:12.5px;color:var(--muted);margin-top:6px;min-height:16px;line-height:1.4;}
   .fc-status.ok{color:#16a34a;} .fc-status.err{color:#dc2626;} .fc-status.warn{color:#b45309;}
+  .smr-reco{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:12px;padding:12px 14px;margin:2px 0 14px;font-size:13.5px;line-height:1.5;}
+  .smr-reco b{color:#7c2d12;}
+  .smr-reco.bad{background:#fef2f2;border-color:#fecaca;color:#991b1b;}
+  .smr-reco.bad b{color:#7f1d1d;}
 </style>
 <style>
 /* required styles */
@@ -878,6 +882,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       <section class="card">
         <h2>Окупаемость на 1 ЭЗС</h2>
         <p class="sub">Ключевой результат по выбранной локации, в расчёте на одну станцию.</p>
+        <div id="smrReco" class="smr-reco" style="display:none"></div>
         <div class="grid3 card-grid">
           <div class="kpi hero" id="kpiPayback"><div class="k-lbl">Срок окупаемости на 1 ЭЗС</div><div class="k-val" id="k_payback">5,6 лет</div><div class="k-sub" id="k_payback_sub">чистый поток 23&nbsp;021 BYN/год</div></div>
           <div class="kpi" id="kpiRev"><div class="k-lbl">Выручка / год</div><div class="k-val" id="k_rev">101&nbsp;760 BYN</div><div class="k-sub">на 1 ЭЗС</div></div>
@@ -1191,6 +1196,24 @@ svg.leaflet-image-layer.leaflet-interactive path {
     var kp=el('k_payback');
     if(r.payback!==null){kp.textContent=nf1.format(r.payback)+' лет';el('k_payback_sub').textContent='чистый поток '+byn(r.netCF)+'/год';}
     else{kp.textContent='не окупается';el('k_payback_sub').textContent='чистый денежный поток ≤ 0 — проверьте тариф/прокачку/OPEX';}
+    (function(){
+      var box=el('smrReco'); if(box==null) return;
+      var smrCur=num('smr'), pir=num('pir'), target4=r.N*(4*r.netCF - r.eqCost) - pir;
+      if(r.payback===null){
+        box.style.display='block'; box.className='smr-reco bad';
+        box.innerHTML='<b>Окупаемость не достигается</b> (чистый поток ≤ 0). Снижение затрат на СМР не поможет — нужно повышать выручку/прокачку или снижать OPEX.';
+      } else if(r.payback>4){
+        box.style.display='block'; box.className='smr-reco';
+        if(target4>=0){
+          box.innerHTML='<b>Срок окупаемости '+nf1.format(r.payback)+' лет — выше целевых 4 лет.</b> Рекомендуемые затраты на СМР по локации: не более <b>'+byn(target4)+'</b> (сейчас '+byn(smrCur)+', снижение на '+byn(Math.max(0,smrCur-target4))+') — тогда окупаемость на 1 ЭЗС составит 4 года.';
+        } else {
+          var pb0=(r.eqCost + pir/r.N)/r.netCF;
+          box.innerHTML='<b>Срок окупаемости '+nf1.format(r.payback)+' лет — выше целевых 4 лет.</b> Даже при СМР = 0 окупаемость составит '+nf1.format(pb0)+' лет (оборудование + ПИР уже дают этот срок). Нужно снижать стоимость оборудования/ПИР или повышать прокачку.';
+        }
+      } else {
+        box.style.display='none';
+      }
+    })();
     return r;
   }
 
@@ -1261,7 +1284,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     var id=b.getAttribute('data-id'),act=b.getAttribute('data-act');
     if(act==='edit'){openEntry(id,false);showPage('main');}
     else if(act==='view'){openEntry(id,true);showPage('main');}
-    else if(act==='approve')customConfirm('Согласовать локацию? Параметры нельзя будет изменить.','Да, согласовать',function(){for(var k=0;k<STORE.length;k++){if(STORE[k].id===id){STORE[k].status='Согласовано';break;}}lsWrite();render();if(currentId===id)setLocked(true);flash('Локация согласована.');});
+    else if(act==='approve')customConfirm('Согласовать локацию? Параметры нельзя будет изменить.','Да, согласовать',function(){for(var k=0;k<STORE.length;k++){if(STORE[k].id===id){STORE[k].status='Согласовано';break;}}lsWrite();render();openEntry(id,true);showPage('main');flash('Локация согласована. Поля калькулятора заполнены её данными.');});
     else if(act==='del')customConfirm('Удалить сохранённую локацию?','Удалить',function(){STORE=STORE.filter(function(e){return e.id!==id;});lsWrite();render();if(currentId===id){currentId=null;setLocked(false);setState(DEFAULTS);}flash('Локация удалена.');});
   }
   el('listBodySaved').addEventListener('click',listClick);
