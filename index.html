@@ -1049,6 +1049,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
   <footer style="color:var(--muted);font-size:12px;text-align:center;margin-top:6px">Дашборд подготовлен ассистентом Maris · значения по умолчанию иллюстративные · BYN</footer>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script>
 (function(){
   var EQUIP={7:null,20:null,40:43000,50:43000,60:43000,80:47500,100:55000,120:55000,160:51667};
@@ -1235,6 +1237,55 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
   function lsRead(){try{var v=JSON.parse(localStorage.getItem(LS_KEY));return (v&&v.length!==undefined)?v:null;}catch(e){return null;}}
   function lsWrite(){try{localStorage.setItem(LS_KEY,JSON.stringify(STORE));}catch(e){}}
+  // ===== Firestore shared store (общая база) =====
+  var FB_CFG={apiKey:"AIzaSyAbCW4h-fanYl9l-WC_FNUaay4b0sQurNI",authDomain:"ezs-finmodel.firebaseapp.com",projectId:"ezs-finmodel",storageBucket:"ezs-finmodel.firebasestorage.app",messagingSenderId:"87596687948",appId:"1:87596687948:web:793c74a171fb7798a64ae9"};
+  var CLOUD={on:false,col:null,unsub:null};
+  function cloudBadgeEnsure(){
+    var h1=el('page-saved');
+    if(h1 && el('cloudBadge')===null){ var d=document.createElement('div'); d.id='cloudBadge'; h1.insertBefore(d,h1.firstChild); }
+    var h2=el('page-approved');
+    if(h2 && el('cloudBadge2')===null){ var d2=document.createElement('div'); d2.id='cloudBadge2'; h2.insertBefore(d2,h2.firstChild); }
+  }
+  function cloudBadgeSet(){
+    cloudBadgeEnsure();
+    var base='margin:0 0 10px;padding:6px 12px;border-radius:8px;font-size:13px;display:inline-block;font-weight:600;';
+    var css=CLOUD.on?(base+'background:#e6f4ea;color:#137333;border:1px solid #b7e1c4'):(base+'background:#fce8e6;color:#a50e0e;border:1px solid #f3b9b4');
+    var txt=CLOUD.on?'Общая база: подключена — локации видны всем':'Общая база: не подключена (локальный режим)';
+    var ids=['cloudBadge','cloudBadge2'];
+    for(var i=0;i<ids.length;i++){ var b=el(ids[i]); if(b){ b.textContent=txt; b.setAttribute('style',css); } }
+  }
+  function cloudPut(entry){ if(CLOUD.on && entry && entry.id){ try{ CLOUD.col.doc(entry.id).set(entry); }catch(e){} } }
+  function cloudDel(id){ if(CLOUD.on && id){ try{ CLOUD.col.doc(id).delete(); }catch(e){} } }
+  function cloudApply(arr){
+    arr.sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
+    STORE=arr;
+    try{ localStorage.setItem(LS_KEY,JSON.stringify(STORE)); }catch(e){}
+    render(); cloudBadgeSet();
+  }
+  function cloudSubscribe(){
+    try{
+      CLOUD.unsub=CLOUD.col.onSnapshot(function(snap){
+        var arr=[]; snap.forEach(function(doc){ var d=doc.data(); if(d){ d.id=doc.id; arr.push(d); } });
+        if(arr.length===0){
+          var local=lsRead()||[];
+          if(local.length>0 && localStorage.getItem('ezs_migrated_v1')===null){
+            for(var i=0;i<local.length;i++){ cloudPut(local[i]); }
+            try{ localStorage.setItem('ezs_migrated_v1','1'); }catch(e){}
+            return;
+          }
+        } else { try{ localStorage.setItem('ezs_migrated_v1','1'); }catch(e){} }
+        cloudApply(arr);
+      }, function(err){ CLOUD.on=false; cloudBadgeSet(); });
+    }catch(e){ CLOUD.on=false; cloudBadgeSet(); }
+  }
+  function cloudInit(){
+    try{
+      if(typeof firebase==='undefined' || typeof firebase.firestore==='undefined'){ CLOUD.on=false; cloudBadgeSet(); return; }
+      if(firebase.apps && firebase.apps.length===0){ firebase.initializeApp(FB_CFG); }
+      CLOUD.col=firebase.firestore().collection('locations');
+      CLOUD.on=true; cloudBadgeSet(); cloudSubscribe();
+    }catch(e){ CLOUD.on=false; cloudBadgeSet(); }
+  }
   function snapshot(status){
     var r=compute();
     return {id:currentId||('L'+Date.now()),ts:Date.now(),status:status,data:getState(),map:MAP_DATA,note:(el('forecastNote')?el('forecastNote').innerHTML:''),fcAddr:(el('fc_addr')?el('fc_addr').value:''),
@@ -1244,7 +1295,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     var snap=snapshot(status), i=-1;
     for(var k=0;k<STORE.length;k++){if(STORE[k].id===snap.id){i=k;break;}}
     if(i>=0)STORE[i]=snap;else STORE.push(snap);
-    lsWrite();currentId=snap.id;currentStatus=status;render();
+    lsWrite();cloudPut(snap);currentId=snap.id;currentStatus=status;render();
     flash(status==='Согласовано'?'Локация согласована и зафиксирована.':'Локация сохранена в список ниже.');
   }
   function render(){
@@ -1280,8 +1331,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
     var id=b.getAttribute('data-id'),act=b.getAttribute('data-act');
     if(act==='edit'){openEntry(id,false);showPage('main');}
     else if(act==='view'){openEntry(id,true);showPage('main');}
-    else if(act==='approve')customConfirm('Согласовать локацию? Параметры нельзя будет изменить.','Да, согласовать',function(){for(var k=0;k<STORE.length;k++){if(STORE[k].id===id){STORE[k].status='Согласовано';break;}}lsWrite();render();openEntry(id,true);showPage('main');flash('Локация согласована. Поля калькулятора заполнены её данными.');});
-    else if(act==='del')customConfirm('Удалить сохранённую локацию?','Удалить',function(){STORE=STORE.filter(function(e){return e.id!==id;});lsWrite();render();if(currentId===id){currentId=null;setLocked(false);setState(DEFAULTS);}flash('Локация удалена.');});
+    else if(act==='approve')customConfirm('Согласовать локацию? Параметры нельзя будет изменить.','Да, согласовать',function(){for(var k=0;k<STORE.length;k++){if(STORE[k].id===id){STORE[k].status='Согласовано';cloudPut(STORE[k]);break;}}lsWrite();render();openEntry(id,true);showPage('main');flash('Локация согласована. Поля калькулятора заполнены её данными.');});
+    else if(act==='del')customConfirm('Удалить сохранённую локацию?','Удалить',function(){STORE=STORE.filter(function(e){return e.id!==id;});cloudDel(id);lsWrite();render();if(currentId===id){currentId=null;setLocked(false);setState(DEFAULTS);}flash('Локация удалена.');});
   }
   el('listBodySaved').addEventListener('click',listClick);
   el('listBodyApproved').addEventListener('click',listClick);
@@ -1521,6 +1572,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   STORE=lsRead()||[];
   currentId=null; currentStatus=null;
   setLocked(false); onPowerChange(); recalc(); render(); setNav('main');
+  cloudInit();
 })();
 </script>
 
